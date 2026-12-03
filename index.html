@@ -551,6 +551,57 @@
     color: var(--accent);
   }
 
+  .jumper-section {
+    margin-bottom: 1.5rem;
+  }
+
+  .jumper-section[hidden] {
+    display: none;
+  }
+
+  .jumper-section-label {
+    color: var(--text-muted);
+    font-weight: 600;
+    margin: 0 0 1rem;
+  }
+
+  .cards-grid.jumper-card-grid {
+    grid-template-columns: minmax(140px, 220px);
+    justify-content: center;
+  }
+
+  .card--jumper .card-back,
+  .card--jumper .card-front {
+    border-width: 3px;
+    box-shadow: 0 0 16px var(--accent);
+  }
+
+  .card-front-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    width: 100%;
+  }
+
+  .card--reversed .card-front-content {
+    transform: rotate(180deg);
+  }
+
+  .card-jumper-badge,
+  .card-reversed-badge {
+    background: var(--accent);
+    color: var(--accent-contrast);
+    font-size: 0.6rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    line-height: 1.4;
+  }
+
   .app-footer {
     text-align: center;
     margin-top: 2.5rem;
@@ -655,6 +706,10 @@
     <section class="results" aria-label="Cartas sorteadas">
       <p id="empty-state" class="empty-state">Escolha o modo e a quantidade, depois clique em "Puxar Cartas".</p>
       <p id="results-count" class="results-count" hidden></p>
+      <div id="jumper-section" class="jumper-section" hidden>
+        <p id="jumper-section-label" class="jumper-section-label">✨ Uma carta saltou do baralho</p>
+        <div id="jumper-card-grid" class="cards-grid jumper-card-grid"></div>
+      </div>
       <div id="cards-grid" class="cards-grid" hidden></div>
     </section>
 
@@ -788,11 +843,106 @@
       }
     };
 
+    var MAJOR_MEANINGS_REVERSED = [
+      ['Imprudência, insensatez, hesitação.', 'Agir sem pensar ou recuar demais paralisa o passo seguinte.'],
+      ['Manipulação, talento desperdiçado, bloqueio criativo.', 'Os recursos existem, mas faltam foco e honestidade para usá-los.'],
+      ['Segredos revelados à força, bloqueio intuitivo.', 'Ignorar a própria voz interior traz confusão.'],
+      ['Dependência, bloqueio criativo, negligência.', 'O cuidado vira excesso ou a criação se estagna.'],
+      ['Rigidez, autoritarismo, perda de controle.', 'O domínio excessivo sufoca o que deveria sustentar.'],
+      ['Dogmatismo, rebeldia, questionamento das regras.', 'Romper com a tradição abre espaço para um caminho próprio.'],
+      ['Desequilíbrio, valores desalinhados, indecisão.', 'Uma escolha evitada continua exigindo resposta.'],
+      ['Perda de direção, agressividade, falta de controle.', 'Avançar sem rumo claro gera mais atrito que progresso.'],
+      ['Insegurança, dúvida, força bruta.', 'O medo assume o controle quando a compaixão se esgota.'],
+      ['Isolamento excessivo, solidão forçada, negação.', 'A busca interior se perde quando o mundo é evitado por completo.'],
+      ['Estagnação, resistência à mudança, má sorte.', 'Lutar contra o ciclo natural só prolonga o desconforto.'],
+      ['Injustiça, desequilíbrio, desonestidade.', 'Uma decisão parcial deixa contas por acertar.'],
+      ['Resistência, estagnação, sacrifício inútil.', 'Recusar a pausa impede a nova perspectiva que ela traria.'],
+      ['Resistência à mudança, apego ao passado, estagnação.', 'Segurar o que já terminou impede o que viria a seguir.'],
+      ['Desequilíbrio, excesso, impaciência.', 'Extremos substituem a medida que antes trazia harmonia.'],
+      ['Libertação, rompimento de correntes, despertar.', 'Perceber a amarra já é o primeiro passo para se soltar dela.'],
+      ['Desastre evitado, medo da mudança, adiamento.', 'A queda é retida, mas a tensão represada continua crescendo.'],
+      ['Desespero, falta de fé, desconexão.', 'A esperança se apaga quando o olhar se volta só para a escassez.'],
+      ['Confusão dissolvida, verdades reveladas, medos superados.', 'A névoa começa a clarear quando a ilusão é reconhecida.'],
+      ['Pessimismo temporário, ofuscamento, dúvida.', 'Uma nuvem passageira esconde um brilho que continua ali.'],
+      ['Autocrítica severa, dúvida, chamado ignorado.', 'Adiar a própria avaliação não cala o chamado interior.'],
+      ['Ciclo incompleto, atalhos, resistência ao encerramento.', 'Falta um passo para que a conquista se feche por completo.']
+    ];
+
+    var MINOR_MEANINGS_REVERSED = {
+      'Paus': {
+        'Ás': ['Atraso, falta de direção, energia bloqueada.', 'A faísca existe, mas ainda não encontrou por onde arder.'],
+        '2': ['Indecisão, medo de arriscar, planos engavetados.', 'O horizonte visto não é suficiente sem o primeiro passo.'],
+        '3': ['Atrasos, obstáculos, previsões frustradas.', 'O avanço esperado encontra mais obstáculos do que o previsto.'],
+        '4': ['Instabilidade doméstica, celebração adiada, tensão.', 'A base que deveria sustentar ainda está em construção.'],
+        '5': ['Conflito evitado, tensão não resolvida, desarmonia.', 'Fugir da disputa só empurra o atrito para depois.'],
+        '6': ['Queda do pedestal, reconhecimento negado, ego ferido.', 'Vitória alheia e vazia escondem o esforço real não visto.'],
+        '7': ['Exaustão defensiva, rendição, sobrecarga.', 'Defender tudo ao mesmo tempo esgota antes de qualquer conquista.'],
+        '8': ['Frustração, atrasos, comunicação mal alinhada.', 'A pressa se perde no caminho quando falta direção clara.'],
+        '9': ['Esgotamento, teimosia, medo de desistir perto do fim.', 'Resistir por orgulho pode custar mais do que parar a tempo.'],
+        '10': ['Sobrecarga insustentável, desistência, necessidade de delegar.', 'Carregar tudo sozinho já não é mais possível nem necessário.'],
+        'Valete': ['Más notícias, imaturidade, entusiasmo vazio.', 'A pressa por novidade ignora o que ainda precisa ser aprendido.'],
+        'Cavaleiro': ['Impulsividade, frustração, planos abandonados.', 'A pressa pelo novo atropela o que ainda merecia cuidado.'],
+        'Rainha': ['Insegurança, ciúme, energia dispersa.', 'A confiança vacila quando comparada à luz de outra pessoa.'],
+        'Rei': ['Tirania, impulsividade, liderança impositiva.', 'A visão vira teimosia quando ninguém mais é ouvido.']
+      },
+      'Copas': {
+        'Ás': ['Bloqueio emocional, oportunidade perdida, repressão.', 'O coração se fecha diante do que poderia tê-lo transbordado.'],
+        '2': ['Desconexão, desequilíbrio, rompimento.', 'O vínculo esperado ainda não encontrou eco na outra parte.'],
+        '3': ['Excessos, fofoca, amizades superficiais.', 'A celebração esconde desentendimentos que ainda não foram ditos.'],
+        '4': ['Fim da apatia, abertura gradual, nova disposição.', 'O tédio começa a ceder espaço para um interesse renovado.'],
+        '5': ['Aceitação, seguir em frente, cicatrização.', 'O luto dá lugar, enfim, a um novo começo possível.'],
+        '6': ['Idealização do passado, apego a memórias, ingenuidade.', 'A nostalgia impede de viver plenamente o presente.'],
+        '7': ['Clareza sobre ilusões, escolha definida, realismo.', 'Entre tantos caminhos, um finalmente se revela verdadeiro.'],
+        '8': ['Medo de partir, estagnação, retorno ao que foi deixado.', 'A busca é abandonada antes de revelar o que valia encontrar.'],
+        '9': ['Satisfação vazia, materialismo, desejo mal direcionado.', 'A realização externa não enche o espaço que pedia outra coisa.'],
+        '10': ['Desarmonia familiar, expectativas quebradas, desconexão.', 'A imagem de harmonia esconde fios soltos que pedem atenção.'],
+        'Valete': ['Imaturidade emocional, mensagens mal interpretadas.', 'O sentimento comunicado chega distorcido por quem o recebe.'],
+        'Cavaleiro': ['Promessas vazias, desilusão romântica, humor instável.', 'O convite encantador se mostra, enfim, sem compromisso real.'],
+        'Rainha': ['Instabilidade emocional, dependência, autossacrifício.', 'Cuidar de todos deixa pouco espaço para cuidar de si.'],
+        'Rei': ['Manipulação emocional, instabilidade disfarçada, repressão.', 'A calma aparente esconde uma maré interna não processada.']
+      },
+      'Espadas': {
+        'Ás': ['Confusão mental, ideias mal formuladas, clareza perdida.', 'O pensamento afiado perde o fio antes de chegar à verdade.'],
+        '2': ['Indecisão prolongada, informação ignorada, sobrecarga.', 'A escolha evitada continua pesando sobre quem a posterga.'],
+        '3': ['Cicatrização, liberação da dor, fim do sofrimento.', 'A dor antiga começa, enfim, a perder sua força sobre o presente.'],
+        '4': ['Retorno forçado à ação, esgotamento, descanso interrompido.', 'A pausa termina antes que a recuperação estivesse completa.'],
+        '5': ['Reconciliação, deixar o orgulho de lado, trégua.', 'Baixar as armas abre espaço para um acordo possível.'],
+        '6': ['Resistência à mudança, bagagem não resolvida, recaída.', 'A travessia é adiada por medo do que foi deixado atrás.'],
+        '7': ['Verdade exposta, autossabotagem revelada, culpa.', 'A estratégia escondida finalmente vem à superfície.'],
+        '8': ['Libertação do medo, nova perspectiva, fim da paralisia.', 'As amarras se mostram ilusórias assim que se tenta movê-las.'],
+        '9': ['Alívio gradual, enfrentamento do medo, fim da insônia.', 'A escuridão começa a clarear quando o medo é nomeado.'],
+        '10': ['Recuperação, o pior já passou, resiliência.', 'Depois de tocar o fundo, o único caminho possível é subir.'],
+        'Valete': ['Fofoca, julgamento precipitado, palavras cortantes.', 'A curiosidade se transforma em crítica antes de ouvir por completo.'],
+        'Cavaleiro': ['Impulsividade, imprudência, ações precipitadas.', 'A pressa em agir ignora o que a cautela tentava mostrar.'],
+        'Rainha': ['Frieza, crueldade verbal, amargura.', 'A clareza vira corte quando a empatia fica de fora.'],
+        'Rei': ['Abuso de poder, frieza, manipulação intelectual.', 'A lógica serve a interesses próprios, não à verdade comum.']
+      },
+      'Ouros': {
+        'Ás': ['Oportunidade perdida, instabilidade financeira, má gestão.', 'A semente plantada no lugar errado não encontra onde crescer.'],
+        '2': ['Desequilíbrio, sobrecarga, prioridades mal geridas.', 'Tantas bolas no ar fazem alguma, enfim, cair.'],
+        '3': ['Desalinhamento, falta de cooperação, trabalho malfeito.', 'Sem combinar os passos, a equipe trabalha em direções opostas.'],
+        '4': ['Apego excessivo, avareza, medo de perder o controle.', 'Segurar com tanta força impede qualquer coisa nova de entrar.'],
+        '5': ['Recuperação financeira, fim da escassez, nova oportunidade.', 'A fase difícil começa a dar lugar a um alívio possível.'],
+        '6': ['Desequilíbrio no dar e receber, dívidas, dependência.', 'A generosidade de antes agora pesa como obrigação.'],
+        '7': ['Impaciência, investimento mal avaliado, resultado frustrado.', 'A colheita é adiada porque o cuidado necessário faltou no plantio.'],
+        '8': ['Perfeccionismo, esforço sem reconhecimento, desmotivação.', 'A dedicação segue, mas o entusiasmo de antes já não é o mesmo.'],
+        '9': ['Insegurança financeira, dependência, isolamento.', 'A autossuficiência de antes agora pesa como solidão.'],
+        '10': ['Instabilidade familiar, perda material, legado ameaçado.', 'A base que parecia sólida mostra rachaduras antes escondidas.'],
+        'Valete': ['Planos mal executados, falta de foco, procrastinação.', 'A ideia prática se perde antes de sair do papel.'],
+        'Cavaleiro': ['Estagnação, rotina excessiva, resistência à mudança.', 'O passo metódico se repete sem levar a lugar nenhum novo.'],
+        'Rainha': ['Negligência, desequilíbrio entre cuidar de si e dos outros.', 'O cuidado com o mundo esquece de incluir quem cuida.'],
+        'Rei': ['Materialismo excessivo, rigidez, apego ao status.', 'A segurança construída vira prisão quando só o ter importa.']
+      }
+    };
+
     var SHUFFLE_ANIMATION_MS = 700;
     var STORAGE_KEY = 'tarotShufflerSettings';
     var MODE_MAX_QUANTITY = { major: 22, minor: 56, both: 78 };
     var CARD_ENTER_STAGGER_MS = 12;
     var CARD_ENTER_MAX_DELAY_MS = 480;
+    var JUMP_CHANCE = 0.25;
+    var JUMP_REVERSE_CHANCE = 0.5;
+    var PROBABILITY_PRECISION = 1000000; // granularidade do sorteio de probabilidade
 
     var CARD_BACK_SVG = '<svg viewBox="0 0 100 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">' +
       '<rect x="4" y="4" width="92" height="142" rx="8" fill="#1e1d4b" stroke="#b08dca" stroke-width="3"/>' +
@@ -835,18 +985,22 @@
         var numeral = entry[0];
         var name = entry[1];
         var meaning = MAJOR_MEANINGS[index];
+        var meaningReversed = MAJOR_MEANINGS_REVERSED[index];
         deck.push({
           id: 'major-' + index,
           arcana: 'major',
           name: numeral + ' - ' + name,
           numeral: numeral,
           keywords: meaning[0],
-          meaning: meaning[1]
+          meaning: meaning[1],
+          keywordsReversed: meaningReversed[0],
+          meaningReversed: meaningReversed[1]
         });
       });
       SUITS.forEach(function (suit) {
         RANKS.forEach(function (rank) {
           var meaning = MINOR_MEANINGS[suit][rank];
+          var meaningReversed = MINOR_MEANINGS_REVERSED[suit][rank];
           deck.push({
             id: 'minor-' + suit + '-' + rank,
             arcana: 'minor',
@@ -854,7 +1008,9 @@
             suit: suit,
             rank: rank,
             keywords: meaning[0],
-            meaning: meaning[1]
+            meaning: meaning[1],
+            keywordsReversed: meaningReversed[0],
+            meaningReversed: meaningReversed[1]
           });
         });
       });
@@ -886,6 +1042,26 @@
         return x % maxExclusive;
       }
       return Math.floor(Math.random() * maxExclusive);
+    }
+
+    function rollChance(probability) {
+      return secureRandomInt(PROBABILITY_PRECISION) < Math.round(probability * PROBABILITY_PRECISION);
+    }
+
+    function cloneCard(card, extra) {
+      var copy = {};
+      var key;
+      for (key in card) {
+        if (Object.prototype.hasOwnProperty.call(card, key)) {
+          copy[key] = card[key];
+        }
+      }
+      for (key in extra) {
+        if (Object.prototype.hasOwnProperty.call(extra, key)) {
+          copy[key] = extra[key];
+        }
+      }
+      return copy;
     }
 
     function fisherYatesShuffle(array) {
@@ -944,7 +1120,8 @@
       mode: 'both',
       quantity: 3,
       theme: 'light',
-      drawnCards: []
+      drawnCards: [],
+      jumperCard: null
     };
 
     var modeFieldset = document.querySelector('fieldset.mode-fieldset');
@@ -960,6 +1137,8 @@
     var emptyState = document.getElementById('empty-state');
     var resultsCount = document.getElementById('results-count');
     var cardsGrid = document.getElementById('cards-grid');
+    var jumperSection = document.getElementById('jumper-section');
+    var jumperCardGrid = document.getElementById('jumper-card-grid');
     var statusEl = document.getElementById('status-announcer');
 
     function announce(message) {
@@ -1042,25 +1221,42 @@
       quantityRange.disabled = disabled;
     }
 
+    function cardRevealedText(card, index, total) {
+      if (card.isJumper) {
+        var jumperKeywords = card.isReversed ? card.keywordsReversed : card.keywords;
+        var jumperMeaning = card.isReversed ? card.meaningReversed : card.meaning;
+        return 'Carta saltou do baralho: ' + card.name + (card.isReversed ? ', invertida.' : '.') + ' ' + jumperKeywords + ' ' + jumperMeaning;
+      }
+      return 'Carta ' + (index + 1) + ' de ' + total + ': ' + card.name + '. ' + card.keywords + ' ' + card.meaning;
+    }
+
+    function cardHiddenLabel(card, index, total) {
+      if (card.isJumper) {
+        return 'Carta saltante, oculta. Ative para revelar.';
+      }
+      return 'Carta ' + (index + 1) + ' de ' + total + ', oculta. Ative para revelar.';
+    }
+
     function toggleFlip(button, card, index, total) {
       var revealed = button.getAttribute('aria-pressed') === 'true';
       var next = !revealed;
       button.setAttribute('aria-pressed', String(next));
       if (next) {
-        button.setAttribute('aria-label', 'Carta ' + (index + 1) + ' de ' + total + ': ' + card.name + '. ' + card.keywords + ' ' + card.meaning + ' Ativar para ocultar novamente.');
-        announce('Carta ' + (index + 1) + ' revelada: ' + card.name + '. ' + card.keywords + ' ' + card.meaning);
+        var revealedText = cardRevealedText(card, index, total);
+        button.setAttribute('aria-label', revealedText + ' Ativar para ocultar novamente.');
+        announce(revealedText);
       } else {
-        button.setAttribute('aria-label', 'Carta ' + (index + 1) + ' de ' + total + ', oculta. Ative para revelar.');
+        button.setAttribute('aria-label', cardHiddenLabel(card, index, total));
       }
     }
 
     function buildCardButton(card, index, total) {
       var button = document.createElement('button');
       button.type = 'button';
-      button.className = 'card';
+      button.className = 'card' + (card.isJumper ? ' card--jumper' + (card.isReversed ? ' card--reversed' : '') : '');
       button.setAttribute('aria-pressed', 'false');
       button.dataset.cardId = card.id;
-      button.setAttribute('aria-label', 'Carta ' + (index + 1) + ' de ' + total + ', oculta. Ative para revelar.');
+      button.setAttribute('aria-label', cardHiddenLabel(card, index, total));
       if (!prefersReducedMotion()) {
         button.style.animationDelay = Math.min(index * CARD_ENTER_STAGGER_MS, CARD_ENTER_MAX_DELAY_MS) + 'ms';
       }
@@ -1074,6 +1270,25 @@
 
       var front = document.createElement('span');
       front.className = 'card-face card-front';
+
+      if (card.isJumper) {
+        var jumperBadge = document.createElement('span');
+        jumperBadge.className = 'card-jumper-badge';
+        jumperBadge.setAttribute('aria-hidden', 'true');
+        jumperBadge.textContent = '✨ Saltou do baralho';
+        front.appendChild(jumperBadge);
+
+        if (card.isReversed) {
+          var reversedBadge = document.createElement('span');
+          reversedBadge.className = 'card-reversed-badge';
+          reversedBadge.setAttribute('aria-hidden', 'true');
+          reversedBadge.textContent = 'INVERTIDA';
+          front.appendChild(reversedBadge);
+        }
+      }
+
+      var content = document.createElement('span');
+      content.className = 'card-front-content';
 
       var indexLabel = document.createElement('span');
       indexLabel.className = 'card-index-label';
@@ -1095,7 +1310,7 @@
 
       var keywordsEl = document.createElement('span');
       keywordsEl.className = 'card-keywords';
-      keywordsEl.textContent = card.keywords;
+      keywordsEl.textContent = card.isReversed ? card.keywordsReversed : card.keywords;
 
       var dividerEl = document.createElement('span');
       dividerEl.className = 'card-divider';
@@ -1103,14 +1318,16 @@
 
       var meaningEl = document.createElement('span');
       meaningEl.className = 'card-meaning';
-      meaningEl.textContent = card.meaning;
+      meaningEl.textContent = card.isReversed ? card.meaningReversed : card.meaning;
 
-      front.appendChild(indexLabel);
-      front.appendChild(iconWrap);
-      front.appendChild(nameEl);
-      front.appendChild(keywordsEl);
-      front.appendChild(dividerEl);
-      front.appendChild(meaningEl);
+      content.appendChild(indexLabel);
+      content.appendChild(iconWrap);
+      content.appendChild(nameEl);
+      content.appendChild(keywordsEl);
+      content.appendChild(dividerEl);
+      content.appendChild(meaningEl);
+
+      front.appendChild(content);
 
       inner.appendChild(back);
       inner.appendChild(front);
@@ -1129,27 +1346,58 @@
       drawnCards.forEach(function (card, index) {
         cardsGrid.appendChild(buildCardButton(card, index, total));
       });
+
+      jumperCardGrid.innerHTML = '';
+      if (state.jumperCard) {
+        jumperCardGrid.appendChild(buildCardButton(state.jumperCard, 0, 1));
+        jumperSection.hidden = false;
+      } else {
+        jumperSection.hidden = true;
+      }
     }
 
     function performDraw() {
       var pool = getPool(state.mode);
+      var hasJump = rollChance(JUMP_CHANCE);
+      var jumperCard = null;
+      if (hasJump) {
+        var jumperIndex = secureRandomInt(pool.length);
+        var jumperSource = pool.splice(jumperIndex, 1)[0];
+        var isReversed = rollChance(JUMP_REVERSE_CHANCE);
+        jumperCard = cloneCard(jumperSource, { isJumper: true, isReversed: isReversed });
+      }
+      var normalQuantity = Math.min(state.quantity, pool.length);
       var shuffled = fisherYatesShuffle(pool);
-      var drawn = shuffled.slice(0, state.quantity);
-      state.drawnCards = drawn;
-      return drawn;
+      var drawnNormal = shuffled.slice(0, normalQuantity).map(function (card) {
+        return cloneCard(card, { isJumper: false, isReversed: false });
+      });
+      state.jumperCard = jumperCard;
+      state.drawnCards = drawnNormal;
+      return drawnNormal;
     }
 
     function finishDraw(drawn) {
       renderResults(drawn);
       emptyState.hidden = true;
-      resultsCount.textContent = drawn.length + (drawn.length > 1 ? ' cartas sorteadas' : ' carta sorteada');
+      var countText = drawn.length + (drawn.length > 1 ? ' cartas sorteadas' : ' carta sorteada');
+      if (state.jumperCard && drawn.length < state.quantity) {
+        countText += ' (uma carta a menos nesta tiragem por causa da carta saltante)';
+      }
+      resultsCount.textContent = countText;
       resultsCount.hidden = false;
       cardsGrid.hidden = false;
       reshuffleBtn.hidden = false;
       revealAllBtn.hidden = false;
       toggleActionButtons(false);
       toggleControlsDisabled(false);
-      announce('Tiragem de ' + drawn.length + (drawn.length > 1 ? ' cartas realizada' : ' carta realizada') + '. Toque ou pressione Enter em cada carta para revelar.');
+      var message = 'Tiragem de ' + drawn.length + (drawn.length > 1 ? ' cartas realizada' : ' carta realizada') + '. Toque ou pressione Enter em cada carta para revelar.';
+      if (state.jumperCard) {
+        message += ' Uma carta saltou do baralho.';
+        if (state.jumperCard.isReversed) {
+          message += ' Ela está invertida.';
+        }
+      }
+      announce(message);
     }
 
     function startDrawFlow() {
@@ -1180,9 +1428,20 @@
         if (button.getAttribute('aria-pressed') !== 'true') {
           var card = state.drawnCards[index];
           button.setAttribute('aria-pressed', 'true');
-          button.setAttribute('aria-label', 'Carta ' + (index + 1) + ' de ' + total + ': ' + card.name + '. ' + card.keywords + ' ' + card.meaning);
+          button.setAttribute('aria-label', cardRevealedText(card, index, total));
         }
       });
+
+      if (state.jumperCard) {
+        var jumperButtons = jumperCardGrid.querySelectorAll('.card');
+        jumperButtons.forEach(function (button) {
+          if (button.getAttribute('aria-pressed') !== 'true') {
+            button.setAttribute('aria-pressed', 'true');
+            button.setAttribute('aria-label', cardRevealedText(state.jumperCard, 0, 1));
+          }
+        });
+      }
+
       announce('Todas as cartas foram reveladas.');
     }
 
